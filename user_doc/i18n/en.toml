@@ -1,0 +1,35 @@
+[nav_getting_started]
+other = "Getting Started"
+
+[nav_features]
+other = "Features"
+
+[nav_security]
+other = "Security"
+
+[nav_license]
+other = "License"
+
+[toc_title]
+other = "On this page"
+
+[last_updated]
+other = "Last updated"
+
+[edit_page]
+other = "Edit this page"
+
+[next_page]
+other = "Next"
+
+[prev_page]
+other = "Previous"
+
+[on_this_page]
+other = "On this page"
+
+[free]
+other = "Free"
+
+[pro]
+other = "Pro"

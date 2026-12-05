@@ -1,0 +1,35 @@
+[nav_getting_started]
+other = "Demarrage"
+
+[nav_features]
+other = "Fonctionnalites"
+
+[nav_security]
+other = "Securite"
+
+[nav_license]
+other = "Licence"
+
+[toc_title]
+other = "Sur cette page"
+
+[last_updated]
+other = "Derniere mise a jour"
+
+[edit_page]
+other = "Modifier cette page"
+
+[next_page]
+other = "Suivant"
+
+[prev_page]
+other = "Precedent"
+
+[on_this_page]
+other = "Sur cette page"
+
+[free]
+other = "Gratuit"
+
+[pro]
+other = "Pro"

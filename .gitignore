@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-plugin/
+dist-recovery/
+tools/vault-recovery/vault-recovery
+*.tsbuildinfo
+*.local
+keys/
+.env

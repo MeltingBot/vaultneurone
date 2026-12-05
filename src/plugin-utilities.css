@@ -1,0 +1,11 @@
+/* Tailwind utilities used by VaultNeurone, for the compiled plugin.
+   ZN's stylesheet only holds the classes found in ZN's own sources: a class
+   used here alone would be missing once the plugin runs in ZN. These are
+   generated from VaultNeurone's sources against ZN's theme (colors and sizes
+   come from ZN's CSS variables, dark mode included), and injected at
+   registration. No preflight, no theme: ZN provides them. */
+@reference "../../zeroneurone/src/index.css";
+/* Sub-layer of ZN's utilities: ZN's own classes always win (a plugin's `.hidden`
+   must not override ZN's `lg:flex`), classes only the plugin uses still apply. */
+@import "tailwindcss/utilities.css" layer(utilities.plugin) source(none);
+@source "./";

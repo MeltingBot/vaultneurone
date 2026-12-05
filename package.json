@@ -1,0 +1,43 @@
+{
+  "name": "vaultneurone",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Encrypted cloud backup plugin for ZeroNeurone",
+  "main": "src/plugin-external.ts",
+  "scripts": {
+    "dev": "vite",
+    "dev:watch": "vite build --config vite.config.plugin.ts --watch",
+    "build": "tsc -b && vite build --config vite.config.plugin.ts",
+    "build:dev": "tsc -b && vite build --config vite.config.plugin.ts --minify false",
+    "build:plugin": "vite build --config vite.config.plugin.ts",
+    "build:plugin:dev": "vite build --config vite.config.plugin.ts --minify false",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "deploy": "npm run build:plugin && rm -f ../zeroneurone/plugins/vaultneurone.js && cp dist-plugin/vaultneurone.js ../zeroneurone/plugins/",
+    "deploy:dev": "npm run build:plugin:dev && rm -f ../zeroneurone/plugins/vaultneurone.js && cp dist-plugin/vaultneurone.js ../zeroneurone/plugins/",
+    "doc:build": "export $(grep -v '^#' .env 2>/dev/null | xargs) 2>/dev/null; docker build -t ${DOCKER_REGISTRY:-vaultneurone}-doc:latest ./user_doc",
+    "recovery:build": "cd tools/vault-recovery && go build -o ../../dist-recovery/vault-recovery .",
+    "recovery:build:all": "cd tools/vault-recovery && GOOS=linux GOARCH=amd64 go build -o ../../dist-recovery/vault-recovery-linux-amd64 . && GOOS=darwin GOARCH=arm64 go build -o ../../dist-recovery/vault-recovery-macos-arm64 . && GOOS=windows GOARCH=amd64 go build -o ../../dist-recovery/vault-recovery-windows-amd64.exe ."
+  },
+  "peerDependencies": {
+    "zeroneurone-app": "*"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "dexie": "^4.2.1",
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "tailwindcss": "^4.1.18",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.4",
+    "vitest": "^4.0.18"
+  },
+  "license": "EUPL-1.2"
+}

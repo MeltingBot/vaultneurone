@@ -1,0 +1,73 @@
+services:
+  # Development server with live reload
+  dev:
+    image: hugomods/hugo:0.163.3
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        if [ ! -d /src/themes/hugo-book ]; then
+          echo "Downloading hugo-book theme..."
+          mkdir -p /src/themes
+          git clone --depth 1 https://github.com/alex-shpak/hugo-book.git /src/themes/hugo-book
+        fi
+        hugo server --bind 0.0.0.0 --buildDrafts --buildFuture
+    working_dir: /src
+    volumes:
+      - .:/src
+    ports:
+      - "1316:1313"
+    profiles:
+      - dev
+
+  # Build static site only
+  build:
+    image: hugomods/hugo:0.163.3
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        if [ ! -d /src/themes/hugo-book ]; then
+          echo "Downloading hugo-book theme..."
+          mkdir -p /src/themes
+          git clone --depth 1 https://github.com/alex-shpak/hugo-book.git /src/themes/hugo-book
+        fi
+        hugo --minify
+    working_dir: /src
+    volumes:
+      - .:/src
+    profiles:
+      - build
+
+  # Production server
+  docs:
+    image: vaultneurone-doc:latest
+    container_name: vaultneurone-docs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.services.vaultneurone-docs.loadbalancer.server.port=80"
+      # Router HTTPS
+      - "traefik.http.routers.vaultneurone-docs.rule=Host(`vault.zeroneurone.com`)"
+      - "traefik.http.routers.vaultneurone-docs.entrypoints=websecure"
+      - "traefik.http.routers.vaultneurone-docs.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.vaultneurone-docs.service=vaultneurone-docs"
+      - "traefik.http.routers.vaultneurone-docs.middlewares=cloudflare-ips@file"
+      # Router HTTP
+      - "traefik.http.routers.vaultneurone-docs-http.rule=Host(`vault.zeroneurone.com`)"
+      - "traefik.http.routers.vaultneurone-docs-http.entrypoints=web"
+      - "traefik.http.routers.vaultneurone-docs-http.service=vaultneurone-docs"
+      - "traefik.http.routers.vaultneurone-docs-http.middlewares=cloudflare-ips@file"
+
+networks:
+  web:
+    external: true

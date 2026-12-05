@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "types": ["vite/client"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["src"],
+  // Workspace-only dev entry points: these import ZeroNeurone source directly
+  // (plugin.ts wires the host bridge; main.tsx mounts the full ZN App). Type-
+  // checking them would pull the entire peer-dependency tree into the plugin's
+  // program and fail on ZN's build-time defines (__APP_VERSION__, …). They are
+  // validated by Vite during `npm run dev`; the shipped plugin is built from
+  // plugin-external.ts, which never imports ZN source (only hostAPI types).
+  "exclude": ["src/plugin.ts", "src/main.tsx"]
+}
