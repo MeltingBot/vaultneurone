@@ -75,6 +75,8 @@
   "restore_all_complete": "{{count}} Dossier(s) wiederhergestellt",
   "restore_all_skipped": "{{count}} übersprungen",
   "restore_all_errors": "{{count}} Fehler",
+  "restore_success_warnings": "Wiederherstellung abgeschlossen, mit Warnungen",
+  "restore_all_warnings": "{{count}} mit Warnung(en)",
   "restore_all_exists_locally": "Existiert bereits lokal",
   "restore_all_if_exists": "Falls bereits vorhanden:",
   "conflict_title": "Konflikt erkannt",

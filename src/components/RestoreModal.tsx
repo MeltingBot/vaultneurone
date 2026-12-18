@@ -33,6 +33,8 @@ interface RestoreAllEntry {
   entry: RemoteIndexEntry;
   status: RestoreAllDossierStatus;
   error?: string;
+  /** Import warnings from ZN (already translated), e.g. a DataLake left out */
+  warnings?: string[];
 }
 
 export function RestoreModal({ onClose }: RestoreModalProps) {
@@ -58,7 +60,7 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
   const [conflict, setConflict] = useState<ConflictInfo | null>(null);
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState('');
-  const [restoreResult, setRestoreResult] = useState<{ success: boolean; error?: string } | null>(null);
+  const [restoreResult, setRestoreResult] = useState<{ success: boolean; error?: string; warnings?: string[] } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   // Restore-all state
@@ -228,10 +230,13 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
         controller.signal,
       );
 
-      setRestoreResult({ success: result.success, error: result.errors[0] });
+      setRestoreResult({ success: result.success, error: result.errors[0], warnings: result.warnings });
       setStep('done');
 
-      if (result.success) {
+      if (result.success && result.warnings.length > 0) {
+        // ZN imported the dossier but left something out (e.g. its DataLake)
+        api.toast.warning(t('restore_success_warnings'));
+      } else if (result.success) {
         api.toast.success(t('restore_success'));
       } else {
         api.toast.error(result.errors[0] ?? t('restore_error'));
@@ -296,7 +301,7 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
           }
         }
 
-        await performRestore(
+        const result = await performRestore(
           dossier,
           null, // latest snapshot
           adapter,
@@ -309,8 +314,12 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
           controller.signal,
         );
 
+        // performRestore reports failures in its result, it does not throw
         setRestoreAllEntries(prev => prev.map((e, idx) =>
-          idx === i ? { ...e, status: 'done' } : e
+          idx !== i ? e
+            : result.success
+              ? { ...e, status: 'done', warnings: result.warnings }
+              : { ...e, status: 'error', error: result.errors[0] ?? t('restore_error') }
         ));
       } catch (err) {
         if (controller.signal.aborted) break;
@@ -601,6 +610,7 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
   if (step === 'restoring_all') {
     const doneCount = restoreAllEntries.filter(e => e.status === 'done').length;
     const errorCount = restoreAllEntries.filter(e => e.status === 'error').length;
+    const warningCount = restoreAllEntries.filter(e => e.status === 'done' && (e.warnings?.length ?? 0) > 0).length;
 
     return (
       <ModalShell
@@ -632,6 +642,11 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
                   ({t('restore_all_errors', { count: errorCount })})
                 </span>
               )}
+              {warningCount > 0 && (
+                <span className="text-warning ml-2">
+                  ({t('restore_all_warnings', { count: warningCount })})
+                </span>
+              )}
             </p>
           </div>
         )}
@@ -642,7 +657,9 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
             let StatusIcon: React.ReactNode;
             switch (re.status) {
               case 'done':
-                StatusIcon = <Check size={12} className="text-success shrink-0" />;
+                StatusIcon = (re.warnings?.length ?? 0) > 0
+                  ? <AlertTriangle size={12} className="text-warning shrink-0" />
+                  : <Check size={12} className="text-success shrink-0" />;
                 break;
               case 'restoring':
                 StatusIcon = <Loader size={12} className="text-warning animate-spin shrink-0" />;
@@ -662,6 +679,9 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
                   {re.status === 'error' && re.error && (
                     <p className="text-error truncate">{re.error}</p>
                   )}
+                  {re.status === 'done' && re.warnings?.map((w, k) => (
+                    <p key={k} className="text-warning truncate" title={w}>{w}</p>
+                  ))}
                 </div>
               </div>
             );
@@ -693,9 +713,25 @@ export function RestoreModal({ onClose }: RestoreModalProps) {
 
   // ─── Step: Done ────────────────────────────────────────────
   return (
-    <ModalShell onClose={onClose} title={restoreResult?.success ? t('restore_success') : t('restore_error')} icons={{ X }}>
+    <ModalShell
+      onClose={onClose}
+      title={restoreResult?.success
+        ? t((restoreResult.warnings?.length ?? 0) > 0 ? 'restore_success_warnings' : 'restore_success')
+        : t('restore_error')}
+      icons={{ X }}
+    >
       <div className="py-4 text-center">
-        {restoreResult?.success ? (
+        {restoreResult?.success && (restoreResult.warnings?.length ?? 0) > 0 ? (
+          <div className="flex flex-col items-center gap-2">
+            <AlertTriangle size={24} className="text-warning" />
+            <p className="text-sm text-text-secondary">{t('restore_success_warnings')}</p>
+            <ul className="w-full mt-1 space-y-1 text-left">
+              {restoreResult.warnings!.map((w, k) => (
+                <li key={k} className="text-xs text-warning">{w}</li>
+              ))}
+            </ul>
+          </div>
+        ) : restoreResult?.success ? (
           <div className="flex flex-col items-center gap-2">
             <Check size={24} className="text-success" />
             <p className="text-sm text-text-secondary">{t('restore_success')}</p>

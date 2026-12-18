@@ -75,6 +75,8 @@
   "restore_all_complete": "Przywrócono {{count}} teczkę/i",
   "restore_all_skipped": "{{count}} pominięto",
   "restore_all_errors": "{{count}} błąd(ów)",
+  "restore_success_warnings": "Przywracanie zakończone, z ostrzeżeniami",
+  "restore_all_warnings": "{{count}} z ostrzeżeniami",
   "restore_all_exists_locally": "Już istnieje lokalnie",
   "restore_all_if_exists": "Jeśli już istnieje:",
   "conflict_title": "Wykryto konflikt",

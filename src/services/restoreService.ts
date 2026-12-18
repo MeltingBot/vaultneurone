@@ -109,12 +109,18 @@ export async function detectConflict(
 
     if (!local) return null; // No conflict — dossier doesn't exist locally
 
+    // Compare instants, not values: ZN's `updatedAt` is a Date while
+    // `lastBackupAt` is an ISO string (a string/Date `>` is always false).
+    const localChange = local.updatedAt || local.createdAt;
+    const localMs = localChange ? new Date(localChange).getTime() : NaN;
+    const remoteMs = new Date(entry.lastBackupAt).getTime();
+
     return {
       localDossierId: local.id,
       localName: local.name || local.label || 'Unknown',
-      localUpdatedAt: local.updatedAt || local.createdAt || '',
+      localUpdatedAt: Number.isNaN(localMs) ? '' : new Date(localMs).toISOString(),
       remoteBackupAt: entry.lastBackupAt,
-      recommendation: entry.lastBackupAt > (local.updatedAt || '') ? 'overwrite' : 'copy',
+      recommendation: Number.isNaN(localMs) || remoteMs > localMs ? 'overwrite' : 'copy',
     };
   } catch {
     return null; // Unable to check — treat as no conflict

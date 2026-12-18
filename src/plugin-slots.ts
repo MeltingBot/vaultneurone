@@ -17,6 +17,8 @@ let setShowConfigModal: ((show: boolean) => void) | null = null;
 let setShowRestoreModal: ((show: boolean) => void) | null = null;
 let setShowBackupModal: ((show: boolean) => void) | null = null;
 let setShowBackupAllModal: ((show: boolean) => void) | null = null;
+// Opens the backup modal and starts a backup (Ctrl+Shift+S, context menu)
+let requestBackupNow: (() => void) | null = null;
 
 /**
  * Register all VaultNeurone extensions into ZN's plugin system.
@@ -102,10 +104,7 @@ export async function registerSlots(): Promise<void> {
     pluginId: PLUGIN_ID,
     action: (_ctx: any) => {
       const dossierState = api.stores.useDossierStore.getState();
-      const dossierId = dossierState.currentDossier?.id;
-      if (dossierId) {
-        api.events?.emit?.('vault:backup-requested', { dossierId });
-      }
+      if (dossierState.currentDossier?.id) requestBackupNow?.();
     },
     visible: () => {
       const dossierState = api.stores.useDossierStore.getState();
@@ -118,10 +117,7 @@ export async function registerSlots(): Promise<void> {
     keys: 'ctrl+shift+s',
     action: () => {
       const dossierState = api.stores.useDossierStore.getState();
-      const dossierId = dossierState.currentDossier?.id;
-      if (dossierId) {
-        api.events?.emit?.('vault:backup-requested', { dossierId });
-      }
+      if (dossierState.currentDossier?.id) requestBackupNow?.();
     },
     description: 'Save to vault',
     scope: 'global',
@@ -136,6 +132,7 @@ export async function registerSlots(): Promise<void> {
     const [configVisible, setConfigVisible] = useReactState(false);
     const [restoreVisible, setRestoreVisible] = useReactState(false);
     const [backupVisible, setBackupVisible] = useReactState(false);
+    const [backupAutoStart, setBackupAutoStart] = useReactState(false);
     const [backupAllVisible, setBackupAllVisible] = useReactState(false);
     const [existingConfig, setExistingConfig] = useReactState(null as any);
 
@@ -154,11 +151,16 @@ export async function registerSlots(): Promise<void> {
       setShowRestoreModal = setRestoreVisible;
       setShowBackupModal = setBackupVisible;
       setShowBackupAllModal = setBackupAllVisible;
+      requestBackupNow = () => {
+        setBackupAutoStart(true);
+        setBackupVisible(true);
+      };
       return () => {
         setShowConfigModal = null;
         setShowRestoreModal = null;
         setShowBackupModal = null;
         setShowBackupAllModal = null;
+        requestBackupNow = null;
       };
     }, []);
 
@@ -184,9 +186,14 @@ export async function registerSlots(): Promise<void> {
         onClose: () => setRestoreVisible(false),
       }),
       backupVisible && React.createElement(VaultBackupModal, {
-        onClose: () => setBackupVisible(false),
+        autoStart: backupAutoStart,
+        onClose: () => {
+          setBackupVisible(false);
+          setBackupAutoStart(false);
+        },
         onRestore: () => {
           setBackupVisible(false);
+          setBackupAutoStart(false);
           setRestoreVisible(true);
         },
       }),

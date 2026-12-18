@@ -75,6 +75,8 @@
   "restore_all_complete": "{{count}} dossier(s) restaurat(s)",
   "restore_all_skipped": "{{count}} omès(os)",
   "restore_all_errors": "{{count}} error(s)",
+  "restore_success_warnings": "Restauració completada, amb avisos",
+  "restore_all_warnings": "{{count}} amb avís/avisos",
   "restore_all_exists_locally": "Ja existeix localment",
   "restore_all_if_exists": "Si ja existeix:",
   "conflict_title": "Conflicte detectat",

@@ -20,9 +20,14 @@ import type { SnapshotEntry } from '../types/manifest.ts';
 interface VaultBackupModalProps {
   onClose: () => void;
   onRestore?: () => void;
+  /**
+   * Start a backup as soon as the vault is ready (config loaded, vault
+   * unlocked): opened from Ctrl+Shift+S or the canvas context menu.
+   */
+  autoStart?: boolean;
 }
 
-export function VaultBackupModal({ onClose, onRestore }: VaultBackupModalProps) {
+export function VaultBackupModal({ onClose, onRestore, autoStart = false }: VaultBackupModalProps) {
   const api = getHostAPI();
   const t = (key: string, opts?: Record<string, unknown>) =>
     api.i18n.t(key, { ns: I18N_NS, ...opts });
@@ -220,6 +225,16 @@ export function VaultBackupModal({ onClose, onRestore }: VaultBackupModalProps) 
       abortRef.current = null;
     }
   }, [config, dossierId, backingUp, api, t]);
+
+  // Auto-start once (Ctrl+Shift+S / context menu). A standalone vault that
+  // is still locked waits for the password typed in this modal.
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return;
+    if (configLoading || !config || !dossierId || needsUnlock) return;
+    autoStartedRef.current = true;
+    void handleBackup();
+  }, [autoStart, configLoading, config, dossierId, needsUnlock, handleBackup]);
 
   const handleCancel = useCallback(() => {
     abortRef.current?.abort();

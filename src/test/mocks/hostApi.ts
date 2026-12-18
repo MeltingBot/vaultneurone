@@ -10,8 +10,9 @@ import type { VaultHostAPI, ImportDossierOptions } from '../../hostAPI.ts';
 export interface MockDossier {
   id: string;
   name: string;
-  updatedAt?: string;
-  createdAt?: string;
+  /** ZN gives a Date; older data may hold an ISO string. */
+  updatedAt?: string | Date;
+  createdAt?: string | Date;
 }
 
 export interface MockHostControls {

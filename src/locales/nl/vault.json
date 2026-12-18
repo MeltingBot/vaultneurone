@@ -75,6 +75,8 @@
   "restore_all_complete": "{{count}} dossier(s) hersteld",
   "restore_all_skipped": "{{count}} overgeslagen",
   "restore_all_errors": "{{count}} fout(en)",
+  "restore_success_warnings": "Herstel voltooid, met waarschuwingen",
+  "restore_all_warnings": "{{count}} met waarschuwing(en)",
   "restore_all_exists_locally": "Bestaat al lokaal",
   "restore_all_if_exists": "Als al bestaand:",
   "conflict_title": "Conflict gedetecteerd",

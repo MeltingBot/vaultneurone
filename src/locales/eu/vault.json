@@ -75,6 +75,8 @@
   "restore_all_complete": "{{count}} dosier leheneratua",
   "restore_all_skipped": "{{count}} saltatua",
   "restore_all_errors": "{{count}} errore",
+  "restore_success_warnings": "Leheneratzea osatua, abisuekin",
+  "restore_all_warnings": "{{count}} abisuekin",
   "restore_all_exists_locally": "Dagoeneko lokalean existitzen da",
   "restore_all_if_exists": "Dagoeneko existitzen bada:",
   "conflict_title": "Gatazka detektatua",

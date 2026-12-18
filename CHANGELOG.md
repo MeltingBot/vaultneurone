@@ -1,5 +1,26 @@
 # Changelog
 
+## [Non publié]
+
+### Compatibilité ZeroNeurone v3
+
+- Les avertissements de l'import sont affichés après une restauration, pour
+  un dossier comme pour « Tout restaurer ». En v3, ZN peut importer le graphe
+  et laisser de côté le DataLake ; ce n'était pas signalé.
+- La spec `doc/spec-zn-v3-datalake-vault.md` décrit les évolutions de ZN
+  nécessaires pour que la restauration et la détection des changements
+  couvrent le DataLake.
+
+### Corrections
+
+- « Tout restaurer » marquait comme restauré un dossier dont la restauration
+  avait échoué.
+- Ctrl+Shift+S et l'entrée « Sauvegarder maintenant » du menu du canvas
+  ne faisaient rien. Ils ouvrent la fenêtre de sauvegarde et lancent la
+  sauvegarde ; un coffre verrouillé attend le mot de passe.
+- En cas de conflit, la recommandation (écraser ou copier) comparait une date
+  à une chaîne et proposait toujours une copie.
+
 ## [1.1.0] - 2026-12-05
 
 ### Licence
