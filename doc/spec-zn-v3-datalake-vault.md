@@ -128,12 +128,15 @@ VaultNeurone repère un dossier à sauvegarder en comparant `updatedAt` à la da
 
 ### Repli possible côté VaultNeurone
 
-`api.datalake.onChange(dossierId, cb)` (`src/plugins/pluginDataLake.ts:527`) appelle `cb` après chaque écriture, suppression ou import du DataLake du dossier, via `dossierMassChanged()`. VaultNeurone y a accès : son entrée de manifeste est en v1, et `resolvePermissions()` donne alors toutes les permissions, `datalake:read` compris.
+`api.datalake.onChange(dossierId, cb)` (`src/plugins/pluginDataLake.ts:527`) appelle `cb` à chaque appel de `dossierMassChanged()` pour le dossier.
+
+VaultNeurone y a accès s'il a la permission `datalake:read`. C'est le cas si le `plugins/manifest.json` du déploiement est en v1 (sans `manifestVersion`), ou en v2 avec `trust: "trusted"`, car `resolvePermissions()` donne alors toutes les permissions. En v2 `community`, il faut déclarer `datalake:read` : les permissions par défaut (`DEFAULT_COMMUNITY_PERMISSIONS`) ne la contiennent pas.
 
 VaultNeurone le fait depuis la branche `fix/v3-compat` (`src/services/lakeWatcher.ts`). Il note la date du dernier changement du DataLake dans son `pluginData` (`lake-changed-at`), et la compare à sa dernière sauvegarde. Limites :
 - il faut s'abonner dossier par dossier (`onChange` prend un `dossierId`) ;
 - seuls les changements faits dans cet onglet pendant que le plugin tourne sont vus ;
-- seuls les chemins d'écriture qui appellent `dossierMassChanged()` sont vus. Ce n'est pas vérifié pour toutes les corrections du DataLake (`dataLakeEdit`).
+- seuls les chemins d'écriture qui appellent `dossierMassChanged()` sont vus. C'est le cas de l'import par colonnes (`JsonMappingImportModal`), de l'import d'une archive DataLake, du vidage et de la suppression de lignes (`ImportedDataPanel`, `QueryMassResults`), de la récupération d'une base (`DossierRecovery`) et des écritures de `api.datalake`.
+- **les corrections de lignes ne sont pas vues** : `DataLakeElementEditor`, `DataLakeBulkEditModal` et `dataLakeEdit.ts` n'appellent pas `dossierMassChanged()`. Les y ajouter, ou émettre l'événement demandé ci-dessous, les couvrirait.
 
 ### Demande
 

@@ -10,8 +10,10 @@
 - Un dossier dont seul le DataLake a changé est vu comme à sauvegarder
   (badge, sauvegarde automatique, « Tout sauvegarder »). ZN v3 ne change pas
   la date de modification du dossier dans ce cas ; VaultNeurone suit les
-  changements avec `api.datalake.onChange` et note leur date. Seuls les
-  changements faits dans l'onglet ouvert sont vus. Sans effet avant la v3.
+  changements avec `api.datalake.onChange` et note leur date. Sont vus les
+  imports, vidages et suppressions de lignes faits dans l'onglet ouvert ;
+  les corrections de lignes ne le sont pas (ZN ne les signale pas). Sans
+  effet avant la v3, ni sans la permission `datalake:read`.
 - La spec `doc/spec-zn-v3-datalake-vault.md` décrit les évolutions de ZN
   nécessaires pour que la restauration et la détection des changements
   couvrent le DataLake.
