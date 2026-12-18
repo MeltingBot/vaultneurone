@@ -26,6 +26,8 @@ Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l
 
 ## 2. R1 : vider le DataLake quand `replace` est demandé
 
+Spec détaillée : `doc/spec-zn-importdossier-replace-datalake.md`. Elle fait foi ; cette section en garde le résumé.
+
 ### Code actuel
 
 `src/plugins/pluginAPI.ts`, `services.importDossier` :
