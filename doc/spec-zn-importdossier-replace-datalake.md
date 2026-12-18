@@ -176,3 +176,41 @@ L'étape 7 de `tools/e2e-zn-v3/run.mjs` constate aujourd'hui le défaut : elle a
 - La fenêtre de restauration n'affichera plus « DataLake déjà présent ».
 - `lakeWatcher` verra le changement, par `dossierMassChanged()` (§3.3 et §3.4). Le dossier restauré apparaîtra donc comme modifié depuis la sauvegarde restaurée. C'est déjà le cas aujourd'hui, à cause de `updatedAt` qui change au renommage.
 - Avec le drapeau `features.importReplacesDataLake`, la confirmation « Écraser le local » pourra préciser que le DataLake local sera remplacé.
+
+## 7. Réalisation dans ZN
+
+Fait le 2026-12-18 dans ZN v3 : branche `fix/v3-import-replace-datalake`, commit `27d4bbd0`.
+
+### Ce qui a été fait
+
+- `dropMass()` et `dropDossierMass()` dans `massArchive.ts` suppriment exactement `massCollections()`, `importedIslands` compris (§3.1).
+- Le vidage passe par un rappel `emptyFirst` d'`importFromZip()`, et non plus avant son appel. Il est appelé une fois `dossier.json`, les tailles, les nombres et le manifeste du DataLake contrôlés, avant la première écriture. L'ordre interne suit le §3.2 : la base du dossier d'abord, puis le DataLake, les médias, `pluginData` et les fichiers importés.
+- `forgetDossierLake()` est dans `src/services/dataLakeForget.ts` (§3.3).
+- `importMass()` appelle `dossierMassChanged()` dès que des lignes sont chargées (§3.4).
+- `features.importReplacesDataLake: true`, avec le contrat `plugin-api.d.ts` et la doc des plugins (§3.5).
+
+### Décisions
+
+- **D1** : la liste `importedFiles` est vidée.
+- **D2** : fait dans le même lot. Une archive refusée par les contrôles d'avant écriture laisse le dossier intact. Deux refus restent après le vidage :
+  - des médias trop volumineux (taille totale, taux de compression) font échouer l'import, le dossier déjà vidé ;
+  - un DataLake qui ne se charge pas donne l'avertissement `archive.massFailed`, avec `success: true`, et l'ancien DataLake est perdu.
+- **D3** : rien à changer. Le compteur `lake` est remis à zéro à l'ouverture de la base et recalculé à sa fermeture (`neuronedbPool.ts`, `closeEntry`).
+
+### Écarts avec la spec
+
+- Une archive de DataLake seul, sans `dossier.json`, est refusée avec `replace: true`, avant toute suppression.
+- `replace: true` avec un `positionOffset` restaure aussi le DataLake. Sans ce correctif, le DataLake local était supprimé, et celui de l'archive écarté avec `archive.massNotMerged`.
+
+### Tests
+
+- Unitaires : `src/plugins/importDossier.replace.test.ts`, 7 cas, sur le moteur en mémoire :
+  - restauration avec `importedIslands` ;
+  - archive sans DataLake ;
+  - import sans `replace` ;
+  - import avec placement ;
+  - `onChange` après le chargement ;
+  - trois archives refusées sans suppression ;
+  - `importedFiles` vidée.
+- Base tenue par un autre onglet (test 6) : pas de test. Le client NeuroneDB rejette tout de suite (BUSY), et `clear()` passe en premier. L'erreur ressort de `importDossier`.
+- Bout en bout : l'étape 7 de `tools/e2e-zn-v3/run.mjs` attend maintenant 2 éléments et une fin sans avertissement (19/19 contre la branche).

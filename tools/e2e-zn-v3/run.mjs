@@ -309,7 +309,8 @@ async function main() {
   await page.waitForTimeout(500);
   check('badge revient à « Sauvegarde à jour »', (await badge.getAttribute('title').catch(() => null)) === 'Sauvegarde à jour', await badge.getAttribute('title').catch(() => 'absent'));
 
-  // 7. Local DataLake changed, restore overwriting: ZN keeps the local DataLake, VN shows the warning
+  // 7. Local DataLake changed, restore overwriting: the backup's DataLake replaces the local one (ZN v3,
+  // features.importReplacesDataLake), without warning
   await page.evaluate(async (id) => {
     const { pluginAPI } = await import('/src/plugins/pluginAPI.ts');
     await pluginAPI.datalake.write(id, { elements: [[{ id: 'a3', label: 'Antenne 3', kind: 'Antenne' }]], links: [[]] });
@@ -342,10 +343,10 @@ async function main() {
   const sawWarnings = await warnTitle.isVisible({ timeout: 1000 }).catch(() => false);
   const warningItems = await page.locator('li.text-warning').allTextContents().catch(() => []);
   const okTitle = await page.getByText('Restauration terminée', { exact: true }).first().isVisible().catch(() => false);
-  check('restauration en écrasement : avertissements affichés', sawWarnings, sawWarnings ? warningItems.join(' | ').slice(0, 240) : `succès sans avertissement visible: ${okTitle}`);
+  check('restauration en écrasement : terminée sans avertissement', okTitle && !sawWarnings, sawWarnings ? warningItems.join(' | ').slice(0, 240) : `succès: ${okTitle}`);
   const countAfter = await page.evaluate(async (id) => (await (await import('/src/plugins/pluginAPI.ts')).pluginAPI.datalake.count(id)), dossierId).catch((e) => ({ error: String(e) }));
   console.log(`   DataLake avant restauration : ${JSON.stringify(countBefore)} ; après : ${JSON.stringify(countAfter)} (sauvegarde : 2 éléments)`);
-  check('constat R1 : le DataLake local (3 éléments) est conservé au lieu de celui de la sauvegarde (2)', countAfter?.elements === 3, JSON.stringify(countAfter));
+  check('R1 : le DataLake de la sauvegarde (2 éléments) remplace le local (3)', countAfter?.elements === 2, JSON.stringify(countAfter));
 
   await page.screenshot({ path: OUT + '/restore-done.png' });
 

@@ -22,9 +22,11 @@ Trois points empêchent la restauration et la détection des changements de suiv
 | R2 | `importDossier` ne transmet pas `askMove` | Sur une installation venue de la v2, le DataLake de la sauvegarde est abandonné |
 | R3 | Une écriture dans le DataLake ne signale rien | La sauvegarde automatique et le badge d'état ne voient pas qu'un DataLake a changé |
 
-Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l'import renvoie. Les cas R1 et R2 se voient donc. Ils ne sont pas corrigés pour autant. R3 y est en partie couvert par un repli (§4).
+Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l'import renvoie. Les cas R1 et R2 se voient donc. R1 est corrigé dans ZN v3 (§2), R2 ne l'est pas. R3 y est en partie couvert par un repli (§4).
 
 ## 2. R1 : vider le DataLake quand `replace` est demandé
+
+**Statut : fait dans ZN v3** (branche `fix/v3-import-replace-datalake`, commit `27d4bbd0`, le 2026-12-18). Détail et écarts dans `doc/spec-zn-importdossier-replace-datalake.md` §7.
 
 Spec détaillée : `doc/spec-zn-importdossier-replace-datalake.md`. Elle fait foi ; cette section en garde le résumé.
 
