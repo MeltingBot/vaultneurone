@@ -7,6 +7,11 @@
 - Les avertissements de l'import sont affichés après une restauration, pour
   un dossier comme pour « Tout restaurer ». En v3, ZN peut importer le graphe
   et laisser de côté le DataLake ; ce n'était pas signalé.
+- Un dossier dont seul le DataLake a changé est vu comme à sauvegarder
+  (badge, sauvegarde automatique, « Tout sauvegarder »). ZN v3 ne change pas
+  la date de modification du dossier dans ce cas ; VaultNeurone suit les
+  changements avec `api.datalake.onChange` et note leur date. Seuls les
+  changements faits dans l'onglet ouvert sont vus. Sans effet avant la v3.
 - La spec `doc/spec-zn-v3-datalake-vault.md` décrit les évolutions de ZN
   nécessaires pour que la restauration et la détection des changements
   couvrent le DataLake.

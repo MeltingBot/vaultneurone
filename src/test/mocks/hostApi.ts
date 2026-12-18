@@ -26,9 +26,22 @@ export interface MockHostControls {
   pluginData: Map<string, unknown>;
   /** Set the export payload for a dossier. */
   setExport(dossierId: string, bytes: Uint8Array): void;
+  /** Dossiers with an api.datalake.onChange subscription (withDatalake only). */
+  lakeWatched(): string[];
+  /** Simulate a change of a dossier's DataLake, as ZN v3 reports it. */
+  changeLake(dossierId: string): void;
+  /** Simulate a ZN plugin event. */
+  emitEvent(type: string, dossierId: string): void;
 }
 
-export function installMockHost(init?: Partial<Pick<MockHostControls, 'dossiers'>>): MockHostControls {
+export function installMockHost(
+  init?: Partial<Pick<MockHostControls, 'dossiers'>> & {
+    /** Expose api.datalake (ZN v3). Off: a ZN before v3. */
+    withDatalake?: boolean;
+  },
+): MockHostControls {
+  const lakeListeners = new Map<string, Set<() => void>>();
+  const eventListeners = new Map<string, Set<(e: { type: string; dossierId: string; timestamp: number }) => void>>();
   let uuidSeq = 0;
   let importSeq = 0;
 
@@ -38,6 +51,11 @@ export function installMockHost(init?: Partial<Pick<MockHostControls, 'dossiers'
     lastImport: null,
     pluginData: new Map(),
     setExport(dossierId, bytes) { this.exports.set(dossierId, bytes); },
+    lakeWatched: () => [...lakeListeners].filter(([, s]) => s.size > 0).map(([id]) => id),
+    changeLake(dossierId) { for (const cb of lakeListeners.get(dossierId) ?? []) cb(); },
+    emitEvent(type, dossierId) {
+      for (const cb of eventListeners.get(type) ?? []) cb({ type, dossierId, timestamp: Date.now() });
+    },
   };
 
   const pdKey = (pluginId: string, dossierId: string, key: string) => `${pluginId}|${dossierId}|${key}`;
@@ -88,9 +106,23 @@ export function installMockHost(init?: Partial<Pick<MockHostControls, 'dossiers'
     },
 
     events: {
-      on: () => () => {},
+      on: (type, cb) => {
+        if (!eventListeners.has(type)) eventListeners.set(type, new Set());
+        eventListeners.get(type)!.add(cb);
+        return () => { eventListeners.get(type)?.delete(cb); };
+      },
       emit: () => {},
     },
+
+    datalake: init?.withDatalake
+      ? {
+          onChange: (dossierId: string, cb: () => void) => {
+            if (!lakeListeners.has(dossierId)) lakeListeners.set(dossierId, new Set());
+            lakeListeners.get(dossierId)!.add(cb);
+            return () => { lakeListeners.get(dossierId)?.delete(cb); };
+          },
+        }
+      : undefined,
 
     encryption: {
       isEnabled: () => false,
