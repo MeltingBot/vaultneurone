@@ -14,7 +14,7 @@ En v3, l'API plugin dont se sert VaultNeurone n'a que des ajouts. Le plugin se c
 
 Ce qui change, c'est le contenu de l'archive. `api.services.exportDossier()` appelle `exportToZip()` sans option. La masse importée (le DataLake) est donc incluse, dans le dossier `imported/` du ZIP (`massArchive.ts`). VaultNeurone la sauvegarde sans rien faire de spécial : il découpe le ZIP entrée par entrée, quels que soient les noms.
 
-Trois points empêchent la restauration et la détection des changements de suivre. VaultNeurone ne peut corriger aucun des trois de son côté.
+Trois points empêchent la restauration et la détection des changements de suivre. VaultNeurone ne peut pas corriger R1 et R2 de son côté. Pour R3, il dispose d'un repli partiel (§4).
 
 | # | Point | Effet pour l'utilisateur |
 |---|---|---|
@@ -45,6 +45,8 @@ Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l
 
 On obtient le graphe de la sauvegarde avec le DataLake local. Ce mélange ne correspond à aucun état réel du dossier.
 
+Ne pas écraser un DataLake présent est un choix de ZN : `importMass` ne charge la masse que dans un dossier qui n'en a aucune collection, et `importDataLakeZip` refuse avec `DataLakePresentError`. Ce choix protège un import qui fusionne. La demande ne le remet pas en cause : elle ajoute une exception pour `replace: true`, où l'appelant demande explicitement de remplacer tout le contenu du dossier.
+
 ### Demande
 
 Quand `replace` est vrai, vider aussi le DataLake du dossier, s'il en a un :
@@ -66,7 +68,9 @@ Quand `replace` est vrai, vider aussi le DataLake du dossier, s'il en a un :
 }
 ```
 
-`emptyDataLake()` (`src/services/dataLakeEmpty.ts:10`) ne supprime que `importedLinks`, `importedElements`, `importedMeta` et `importedLayout`. Il laisse `importedIslands` et `znMeta`. Si le manifeste de masse les contient, ils seraient encore sautés. Il faut donc supprimer exactement les collections que l'export met dans `imported/` : celles de `massCollections()` (`src/services/massArchive.ts:127`), sans en reprendre une liste à la main.
+`emptyDataLake()` (`src/services/dataLakeEmpty.ts:10`) ne supprime que `importedLinks`, `importedElements`, `importedMeta` et `importedLayout`. Il laisse `importedIslands`, que l'export met dans l'archive : cette collection serait encore sautée.
+
+Il faut donc supprimer exactement les collections que l'export met dans `imported/`, c'est-à-dire celles de `massCollections()` (`src/services/massArchive.ts:127`), sans en reprendre une liste à la main. Ce sont toutes les collections de la base, sauf les tables du graphe et les collections internes (`INTERNAL_COLLECTION_NAMES`, dont `znMeta`).
 
 ### Test
 
@@ -116,9 +120,20 @@ Sur une base Dexie qui contient un dossier v2 et sans consentement enregistré, 
 
 ### Code actuel
 
-Importer, corriger ou supprimer des lignes du DataLake (`massImport`, `dataLakeEdit`, `dataLakeEmpty`, `api.datalake`) ne change pas `dossier.updatedAt` et n'émet aucun événement plugin. La liste `PluginEventType` (`src/plugins/pluginEventBus.ts`) n'en a pas pour le DataLake. `dossierMassChanged()` (`src/hooks/useDossierMass.ts:26`) ne prévient que les vues de ZN.
+Importer, corriger ou supprimer des lignes du DataLake (`massImport`, `dataLakeEdit`, `dataLakeEmpty`, `api.datalake`) ne change pas `dossier.updatedAt`.
+
+La liste `PluginEventType` (`src/plugins/pluginEventBus.ts`) n'a pas d'événement pour le DataLake. Seul `dossier:imported` part quand la masse arrive dans un ZIP importé par l'`ImportModal` ou par `importDossier`. Un import de DataLake par l'import par colonnes (`JsonMappingImportModal`), une correction ou une suppression n'émettent rien sur ce bus.
 
 VaultNeurone repère un dossier à sauvegarder en comparant `updatedAt` à la date de sa dernière sauvegarde, et en écoutant `dossier:updated`. Un dossier dont seul le DataLake a changé reste « à jour » : ni la sauvegarde automatique, ni le badge, ni « Tout sauvegarder » ne le reprennent.
+
+### Repli possible côté VaultNeurone
+
+`api.datalake.onChange(dossierId, cb)` (`src/plugins/pluginDataLake.ts:527`) appelle `cb` après chaque écriture, suppression ou import du DataLake du dossier, via `dossierMassChanged()`. VaultNeurone y a accès : son entrée de manifeste est en v1, et `resolvePermissions()` donne alors toutes les permissions, `datalake:read` compris.
+
+VaultNeurone peut donc noter lui-même une date de changement du DataLake dans son `pluginData`, et la comparer à sa dernière sauvegarde. Limites :
+- il faut s'abonner dossier par dossier (`onChange` prend un `dossierId`) ;
+- seuls les changements faits dans cet onglet pendant que le plugin tourne sont vus ;
+- seuls les chemins d'écriture qui appellent `dossierMassChanged()` sont vus. Ce n'est pas vérifié pour toutes les corrections du DataLake (`dataLakeEdit`).
 
 ### Demande
 
@@ -131,7 +146,7 @@ Deux ajouts, qui répondent chacun à un cas :
 
 VaultNeurone comparera alors `max(updatedAt, lakeChangedAt)` à la date de sa dernière sauvegarde, et écoutera les deux événements.
 
-Repli tant que la v3 ne l'a pas : aucun. VaultNeurone ne peut pas lire un DataLake sans la permission `datalake:read`, ni en tirer une date fiable.
+Avec le repli ci-dessus, la demande devient moins urgente. Elle reste utile pour les changements faits hors de l'écoute du plugin, et pour ne pas dépendre d'un abonnement par dossier.
 
 ## 5. À discuter (pas demandé pour l'instant)
 
