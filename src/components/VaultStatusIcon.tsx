@@ -8,6 +8,8 @@ import { I18N_NS } from '../constants.ts';
 import { useVaultConfig } from '../hooks/useVaultConfig.ts';
 import { useBackupStatus } from '../hooks/useBackupStatus.ts';
 import { useVaultUnlocked } from '../hooks/useVaultUnlocked.ts';
+import { useLakeChangedAt } from '../hooks/useLakeChangedAt.ts';
+import { latestChange } from '../services/lakeWatcher.ts';
 
 interface VaultStatusIconProps {
   dossierId: string | null;
@@ -22,17 +24,16 @@ export function VaultStatusIcon({ dossierId, onClick }: VaultStatusIconProps) {
   const backupStatus = useBackupStatus(dossierId);
   const vaultUnlocked = useVaultUnlocked();
 
-  // Detect unsaved changes: compare dossier.updatedAt vs lastBackupAt
+  // Detect unsaved changes: compare the dossier's last change (its own, or
+  // its DataLake's in ZN v3) vs lastBackupAt
   const dossierStore = api.stores.useDossierStore;
   const dossierUpdatedAt = dossierStore((s: any) => s.currentDossier?.updatedAt) ?? null;
+  const lakeChangedAt = useLakeChangedAt(dossierId);
 
   const isDirty = (() => {
-    if (!backupStatus.lastBackupAt || !dossierUpdatedAt) return false;
-    const backupTime = new Date(backupStatus.lastBackupAt).getTime();
-    const updateTime = dossierUpdatedAt instanceof Date
-      ? dossierUpdatedAt.getTime()
-      : new Date(dossierUpdatedAt).getTime();
-    return updateTime > backupTime;
+    const lastChange = latestChange(dossierUpdatedAt, lakeChangedAt);
+    if (!backupStatus.lastBackupAt || !lastChange) return false;
+    return lastChange.getTime() > new Date(backupStatus.lastBackupAt).getTime();
   })();
 
   const CloudUpload = api.icons.CloudUpload;

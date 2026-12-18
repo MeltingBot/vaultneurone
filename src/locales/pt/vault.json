@@ -75,6 +75,8 @@
   "restore_all_complete": "{{count}} dossiê(s) restaurado(s)",
   "restore_all_skipped": "{{count}} ignorado(s)",
   "restore_all_errors": "{{count}} erro(s)",
+  "restore_success_warnings": "Restauração concluída, com avisos",
+  "restore_all_warnings": "{{count}} com aviso(s)",
   "restore_all_exists_locally": "Já existe localmente",
   "restore_all_if_exists": "Se já existir:",
   "conflict_title": "Conflito detetado",

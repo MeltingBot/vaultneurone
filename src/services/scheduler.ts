@@ -14,6 +14,7 @@ import { createDEKBridge, type DEKBridge } from '../crypto/dekBridge.ts';
 import { prepareAdapter } from '../storage/adapterFactory.ts';
 import { performFullBackup } from './backupService.ts';
 import { repairDossier } from './maintenanceService.ts';
+import { getLakeChangedAt, latestChange, onLakeChanged } from './lakeWatcher.ts';
 import type { VaultConfig } from '../types/config.ts';
 
 export interface Scheduler {
@@ -98,7 +99,9 @@ export function createScheduler(config: VaultConfig): Scheduler {
         const state = await api.pluginData.get(PLUGIN_ID, dossier.id, 'backup-state');
         if (state?.status === 'backing-up') continue; // Already in progress
 
-        if (isBackupUpToDate(state?.lastBackupAt, dossier.updatedAt || dossier.createdAt)) continue;
+        // The dossier's own change or its DataLake's (ZN v3), the later one
+        const lakeChangedAt = await getLakeChangedAt(dossier.id);
+        if (isBackupUpToDate(state?.lastBackupAt, latestChange(dossier.updatedAt || dossier.createdAt, lakeChangedAt))) continue;
 
         // If the previous attempt failed, clean any objects it left orphaned
         // before retrying (targeted + cheap — only error-state dossiers).
@@ -173,6 +176,8 @@ export function createScheduler(config: VaultConfig): Scheduler {
       } catch {
         // Fallback: rely on interval-based checks only
       }
+      // ZN v3: a DataLake change does not emit dossier:updated
+      cleanups.push(onLakeChanged(onDossierUpdated));
 
       // DEK mode: pause when locked, resume when unlocked
       if (config.encryptionMode === 'dek') {

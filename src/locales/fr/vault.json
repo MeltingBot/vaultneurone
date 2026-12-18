@@ -99,6 +99,8 @@
   "restore_all_complete": "{{count}} dossier(s) restauré(s)",
   "restore_all_skipped": "{{count}} ignoré(s)",
   "restore_all_errors": "{{count}} erreur(s)",
+  "restore_success_warnings": "Restauration terminée, avec des avertissements",
+  "restore_all_warnings": "{{count}} avec avertissement(s)",
   "restore_all_exists_locally": "Existe déjà localement",
   "restore_all_if_exists": "Si déjà existant :",
 

@@ -75,6 +75,8 @@
   "restore_all_complete": "{{count}} fascicolo/i ripristinato/i",
   "restore_all_skipped": "{{count}} saltato/i",
   "restore_all_errors": "{{count}} errore/i",
+  "restore_success_warnings": "Ripristino completato, con avvisi",
+  "restore_all_warnings": "{{count}} con avviso/i",
   "restore_all_exists_locally": "Esiste già localmente",
   "restore_all_if_exists": "Se già esistente:",
   "conflict_title": "Conflitto rilevato",
