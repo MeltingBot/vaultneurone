@@ -22,7 +22,7 @@ Trois points empêchent la restauration et la détection des changements de suiv
 | R2 | `importDossier` ne transmet pas `askMove` | Sur une installation venue de la v2, le DataLake de la sauvegarde est abandonné |
 | R3 | Une écriture dans le DataLake ne signale rien | La sauvegarde automatique et le badge d'état ne voient pas qu'un DataLake a changé |
 
-Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l'import renvoie. Les cas R1 et R2 se voient donc. R1 est corrigé dans ZN v3 (§2), R2 ne l'est pas. R3 y est en partie couvert par un repli (§4).
+Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l'import renvoie. Les cas R1 et R2 se voient donc. Les trois points sont maintenant traités dans ZN v3 (§2, §3, §4). Pour R3, VaultNeurone doit encore s'appuyer sur l'événement et sur `lakeChangedAt` au lieu de son repli.
 
 ## 2. R1 : vider le DataLake quand `replace` est demandé
 
@@ -82,6 +82,8 @@ Prendre un dossier avec un DataLake A et l'exporter. Remplacer le DataLake par B
 
 ## 3. R2 : passer le dossier au nouveau stockage pendant `importDossier`
 
+**Statut : fait dans ZN v3** (branche `feat/v3-import-askmove`, commit `4c224fb9`, le 2026-12-18), conforme à la demande ci-dessous. Sans l'option, ZN pose la question de sa fenêtre d'import, avec les mêmes textes, par-dessus la fenêtre du plugin. Une fenêtre fermée vaut un refus. Rien à changer dans VaultNeurone.
+
 ### Code actuel
 
 `importDossier` appelle `importService.importFromZip(file, dossierId, options?.positionOffset)` sans `askMove`.
@@ -121,6 +123,13 @@ Sur une base Dexie qui contient un dossier v2 et sans consentement enregistré, 
 - question refusée : `warnings` contient `archive.massNotMoved`.
 
 ## 4. R3 : signaler les changements du DataLake
+
+**Statut : fait dans ZN v3** (branche `feat/v3-datalake-changed-event`, commit `97c7f93c`, le 2026-12-18). Les deux ajouts sont faits, avec trois précisions :
+- l'événement porte `meta: { change: 'rows' | 'corrected', at }` (`at` en ms) au lieu de `{ rows }` ;
+- les corrections de lignes sont couvertes (`change: 'corrected'`, annuler et rétablir en `origin: 'undo'`) ;
+- `lakeChangedAt` est local au poste : retiré à l'export, comme `importedFiles`, et sans effet sur `updatedAt`.
+
+Reste côté VaultNeurone : comparer `max(updatedAt, lakeChangedAt)` à la dernière sauvegarde, et écouter `dossier:dataLakeChanged` (tester `features.importReplacesDataLake` ou la présence de `lakeChangedAt`). `lakeWatcher` pourra alors être retiré, ou gardé pour un ZN plus ancien.
 
 ### Code actuel
 
