@@ -115,10 +115,15 @@ React, ReactDOM and Dexie MUST be externalized. ZN rewrites bare imports to its 
 
 1. `npm run build`
 2. Copy `dist/vaultneurone.js` to ZN's `dist/plugins/`
-3. Add entry in `dist/plugins/manifest.json`:
+3. Add entry in `dist/plugins/manifest.json`, with the SHA-256 (hex) of the file:
    ```json
-   { "id": "vaultneurone", "file": "vaultneurone.js" }
+   { "id": "vaultneurone", "file": "vaultneurone.js", "integrity": "<sha256sum dist-plugin/vaultneurone.js>" }
    ```
+   ZN (2.39+) refuses to load an entry without `integrity`. In the ZN repo, `npm run rehash:plugins` regenerates the hashes of `plugins/`. A new extension starts disabled: the user turns it on from its card on the home page.
+
+### Test in ZN v3
+
+`node tools/e2e-zn-v3/run.mjs` (after `npm run build:plugin`) drives the compiled plugin in a `../zn-v3` dev server it starts on port 5199 (`ZN_DIR` to point elsewhere), with an in-memory WebDAV backend. It writes nothing in ZN. Checks: loading, Ctrl+Shift+S backup, DataLake change detection (`lakeWatcher`), restore warnings.
 
 ## ZN Plugin API surface used
 
