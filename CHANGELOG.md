@@ -1,6 +1,6 @@
 # Changelog
 
-## [Non publié]
+## [1.1.1] - 2026-12-19
 
 ### Compatibilité ZeroNeurone v3
 
