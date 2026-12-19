@@ -49,7 +49,6 @@ export async function register(api: any): Promise<void> {
     events: api.events,
     toast: api.toast,
     encryption: api.encryption,
-    datalake: api.datalake, // ZN v3+: DataLake changes (lakeWatcher)
     pluginData: api.pluginData,
     generateUUID: api.generateUUID,
   };

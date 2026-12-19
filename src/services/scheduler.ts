@@ -14,8 +14,12 @@ import { createDEKBridge, type DEKBridge } from '../crypto/dekBridge.ts';
 import { prepareAdapter } from '../storage/adapterFactory.ts';
 import { performFullBackup } from './backupService.ts';
 import { repairDossier } from './maintenanceService.ts';
-import { getLakeChangedAt, latestChange, onLakeChanged } from './lakeWatcher.ts';
+import { dossierLastChange } from './lastChange.ts';
+import { isRestoreInProgress } from './restoreGuard.ts';
 import type { VaultConfig } from '../types/config.ts';
+
+/** Delay before the auto-backup tries again while a restore runs. */
+export const RESTORE_RETRY_MS = 30_000;
 
 export interface Scheduler {
   /** Start the scheduler. No-op if already running. */
@@ -70,6 +74,7 @@ export function createScheduler(config: VaultConfig): Scheduler {
   async function tick() {
     if (!running || paused || backupInProgress) return;
     if (document.hidden) return; // Don't run when tab is backgrounded
+    if (isRestoreInProgress()) { scheduleNext(); return; } // tried again soon
 
     backupInProgress = true;
     try {
@@ -89,6 +94,8 @@ export function createScheduler(config: VaultConfig): Scheduler {
 
     for (const dossier of allDossiers) {
       if (!running || paused) break;
+      // A restore started meanwhile: its dossier may be half loaded
+      if (isRestoreInProgress()) break;
 
       // In DEK mode, re-check encryption state before each dossier
       // to handle session lock that may occur mid-batch.
@@ -100,8 +107,7 @@ export function createScheduler(config: VaultConfig): Scheduler {
         if (state?.status === 'backing-up') continue; // Already in progress
 
         // The dossier's own change or its DataLake's (ZN v3), the later one
-        const lakeChangedAt = await getLakeChangedAt(dossier.id);
-        if (isBackupUpToDate(state?.lastBackupAt, latestChange(dossier.updatedAt || dossier.createdAt, lakeChangedAt))) continue;
+        if (isBackupUpToDate(state?.lastBackupAt, dossierLastChange(dossier))) continue;
 
         // If the previous attempt failed, clean any objects it left orphaned
         // before retrying (targeted + cheap — only error-state dossiers).
@@ -126,7 +132,8 @@ export function createScheduler(config: VaultConfig): Scheduler {
   function scheduleNext() {
     clearTimer();
     if (running && !paused) {
-      timerId = setTimeout(tick, intervalMs);
+      // A restore in progress: try again once it is likely over
+      timerId = setTimeout(tick, isRestoreInProgress() ? RESTORE_RETRY_MS : intervalMs);
     }
   }
 
@@ -169,15 +176,15 @@ export function createScheduler(config: VaultConfig): Scheduler {
       document.addEventListener('visibilitychange', onVisibilityChange);
       cleanups.push(() => document.removeEventListener('visibilitychange', onVisibilityChange));
 
-      // Listen to dossier changes
-      try {
-        const unsub = api.events.on('dossier:updated', onDossierUpdated);
-        cleanups.push(unsub);
-      } catch {
-        // Fallback: rely on interval-based checks only
+      // Listen to dossier changes. ZN v3: a DataLake change emits
+      // dossier:dataLakeChanged, not dossier:updated (unknown before v3: never fires)
+      for (const type of ['dossier:updated', 'dossier:dataLakeChanged']) {
+        try {
+          cleanups.push(api.events.on(type, onDossierUpdated));
+        } catch {
+          // Fallback: rely on interval-based checks only
+        }
       }
-      // ZN v3: a DataLake change does not emit dossier:updated
-      cleanups.push(onLakeChanged(onDossierUpdated));
 
       // DEK mode: pause when locked, resume when unlocked
       if (config.encryptionMode === 'dek') {

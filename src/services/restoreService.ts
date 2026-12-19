@@ -16,6 +16,7 @@ import { computeBlobHash, buildZip } from '../snapshot/zipUtils.ts';
 import { runPool, runSizedPool } from '../utils/pool.ts';
 import { sha256Hex } from '../utils/hash.ts';
 import { loadRemoteIndex, saveRemoteIndex } from './indexService.ts';
+import { whileRestoring } from './restoreGuard.ts';
 import type { StorageAdapter } from '../storage/storageAdapter.ts';
 import type { CryptoProvider, RestoreResult, ConflictInfo } from '../types/events.ts';
 import type { RemoteManifest, RemoteIndexEntry, SnapshotEntry } from '../types/manifest.ts';
@@ -139,6 +140,19 @@ export async function performRestore(
   onProgress?: (percent: number, message: string) => void,
   signal?: AbortSignal,
 ): Promise<RestoreResult> {
+  // The auto-backup waits meanwhile (services/restoreGuard.ts)
+  return whileRestoring(() => restore(entry, snapshotId, adapter, crypto, options, onProgress, signal));
+}
+
+async function restore(
+  entry: RemoteIndexEntry,
+  snapshotId: string | null,
+  adapter: StorageAdapter,
+  crypto: CryptoProvider,
+  options: { suffix?: string; targetDossierId?: string },
+  onProgress?: (percent: number, message: string) => void,
+  signal?: AbortSignal,
+): Promise<RestoreResult> {
   const api = getHostAPI();
 
   try {
@@ -227,6 +241,22 @@ export async function performRestore(
       try {
         await api.stores.useDossierStore.getState().loadDossiers();
       } catch { /* non-critical */ }
+
+      // The dossier now holds what its latest backup holds: mark it so, or the
+      // rename above (updatedAt) and the DataLake load (ZN v3 lakeChangedAt)
+      // make it look changed and the auto-backup uploads it again. Only the same
+      // dossier (same id, so same remote entry) from its latest snapshot: a copy,
+      // a dossier imported under a new id or an older snapshot still needs a backup.
+      const latest = manifest.snapshots[manifest.snapshots.length - 1];
+      if (importResult.dossierId === entry.realDossierId && snapshot.snapshotId === latest.snapshotId) {
+        await api.pluginData.set(PLUGIN_ID, importResult.dossierId, 'backup-state', {
+          status: 'idle',
+          lastBackupAt: new Date().toISOString(),
+          lastError: null,
+          progress: 100,
+          currentOperation: null,
+        });
+      }
 
       // For non-overwrite restores (deleted dossier, no conflict), the import
       // creates a new dossier with a new ID. Mark the old hash so the next

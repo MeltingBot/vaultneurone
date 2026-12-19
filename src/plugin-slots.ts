@@ -11,7 +11,6 @@ import { RestoreModal } from './components/RestoreModal.tsx';
 import { VaultBackupModal } from './components/VaultBackupModal.tsx';
 import { VaultBackupAllModal } from './components/VaultBackupAllModal.tsx';
 import { useScheduler, restartScheduler } from './hooks/useScheduler.ts';
-import { startLakeWatcher } from './services/lakeWatcher.ts';
 
 // Shared state for modal visibility — set by VaultGlobalOverlay
 let setShowConfigModal: ((show: boolean) => void) | null = null;
@@ -130,9 +129,6 @@ export async function registerSlots(): Promise<void> {
   function VaultGlobalOverlay() {
     // Start auto-backup scheduler (no-op if autoBackup is off)
     useScheduler();
-    // ZN v3: note DataLake changes, which leave dossier.updatedAt as it is
-    // (no-op before v3). Runs even without auto-backup: the badge uses it.
-    React.useEffect(() => startLakeWatcher(), []);
     const [configVisible, setConfigVisible] = useReactState(false);
     const [restoreVisible, setRestoreVisible] = useReactState(false);
     const [backupVisible, setBackupVisible] = useReactState(false);

@@ -78,12 +78,6 @@ export interface VaultHostAPI {
     } | null>;
   };
 
-  // ─── DataLake (ZN v3+, absent before) ─────────────────────
-  datalake?: {
-    /** Calls `cb` after each change of the dossier's DataLake (in this tab). Returns the unsubscribe function. */
-    onChange: (dossierId: string, cb: () => void) => () => void;
-  };
-
   // ─── Plugin data persistence ──────────────────────────────
   pluginData: {
     get: (pluginId: string, dossierId: string, key: string) => Promise<any>;

@@ -133,6 +133,13 @@ async function dav(route) {
 }
 
 // ─── Helpers in the page ──────────────────────────────────────
+/** The dossier as a plugin reads it (dossierRepository.getAll), dates as ISO strings. */
+const dossierRow = (page, dossierId) => page.evaluate(async (id) => {
+  const { dossierRepository } = await import('/src/db/repositories/dossierRepository.ts');
+  const d = (await dossierRepository.getAll()).find((x) => x.id === id);
+  const iso = (v) => (v ? new Date(v).toISOString() : null);
+  return d ? { updatedAt: iso(d.updatedAt), lakeChangedAt: iso(d.lakeChangedAt) } : null;
+}, dossierId);
 const pd = (page, dossierId, key) => page.evaluate(async ([id, k]) => {
   const { pluginAPI } = await import('/src/plugins/pluginAPI.ts');
   return pluginAPI.pluginData.get('vaultneurone', id, k);
@@ -265,7 +272,7 @@ async function main() {
   await page.waitForTimeout(500);
   check('badge « Sauvegarde à jour » après la sauvegarde', (await badge.getAttribute('title').catch(() => null)) === 'Sauvegarde à jour', await badge.getAttribute('title').catch(() => 'absent'));
 
-  // 4. DataLake write → lake-changed-at, badge dirty
+  // 4. DataLake write → dossier.lakeChangedAt (ZN v3), badge dirty
   await page.waitForTimeout(1100); // the change must follow lastBackupAt
   const wrote = await page.evaluate(async (id) => {
     const { pluginAPI } = await import('/src/plugins/pluginAPI.ts');
@@ -273,14 +280,22 @@ async function main() {
     return r;
   }, dossierId).catch((e) => ({ error: String(e) }));
   check('écriture de 2 lignes dans le DataLake (api.datalake.write)', !wrote?.error, JSON.stringify(wrote).slice(0, 160));
-  const lakeAt = await poll(() => pd(page, dossierId, 'lake-changed-at'), { timeout: 5000 });
-  check('lakeWatcher note lake-changed-at', !!lakeAt, lakeAt ?? 'absent');
-  check('lake-changed-at postérieur à la dernière sauvegarde', !!lakeAt && new Date(lakeAt) > new Date(state1?.lastBackupAt), `${lakeAt} > ${state1?.lastBackupAt}`);
+  const lakeAt = (await poll(async () => (await dossierRow(page, dossierId))?.lakeChangedAt ?? null, { timeout: 5000 })) ?? null;
+  check('dossierRepository.getAll() renvoie lakeChangedAt', !!lakeAt, lakeAt ?? 'absent');
+  check('lakeChangedAt postérieur à la dernière sauvegarde', !!lakeAt && new Date(lakeAt) > new Date(state1?.lastBackupAt), `${lakeAt} > ${state1?.lastBackupAt}`);
   const dirtyTitle = await poll(async () => {
     const t = await badge.getAttribute('title').catch(() => null);
     return t === 'Modifications non sauvegardées' ? t : null;
   }, { timeout: 5000 });
   check('badge « Modifications non sauvegardées » après le changement du DataLake', !!dirtyTitle, (await badge.getAttribute('title').catch(() => 'absent')) ?? '');
+  // Reloaded: the store comes back from Dexie, as in another tab
+  await page.reload();
+  await page.waitForSelector('[data-testid="canvas"]', { timeout: 30000 });
+  const dirtyAfterReload = await poll(async () => {
+    const t = await badge.getAttribute('title').catch(() => null);
+    return t === 'Modifications non sauvegardées' ? t : null;
+  }, { timeout: 15000 });
+  check('badge toujours « Modifications non sauvegardées » après rechargement', !!dirtyAfterReload, (await badge.getAttribute('title').catch(() => 'absent')) ?? '');
 
   // 5. Export of ZN carries the DataLake
   const names = await page.evaluate(async (id) => {
@@ -295,14 +310,19 @@ async function main() {
     .catch((e) => [`error: ${e}`]);
   check('exportDossier contient imported/', names.some((n) => n.startsWith('imported/')), names.filter((n) => n.startsWith('imported/')).slice(0, 4).join(', '));
 
-  // 6. Backup again (vault unlocked: starts at once)
+  // 6. Backup again (page reloaded: the vault key is gone, password again)
   await page.locator('[data-testid="canvas"]').click({ position: { x: 300, y: 300 } });
   await page.keyboard.press('Control+Shift+S');
+  const pwdAgain = page.locator('input[type="password"]').first();
+  if (await pwdAgain.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
+    await pwdAgain.fill(PASSWORD);
+    await pwdAgain.press('Enter');
+  }
   const state2 = await poll(async () => {
     const s = await pd(page, dossierId, 'backup-state');
     return s?.lastBackupAt && s.lastBackupAt !== state1?.lastBackupAt && s.status !== 'backing-up' ? s : null;
   }, { timeout: 30000 });
-  check('2e sauvegarde par Ctrl+Shift+S (coffre déjà ouvert)', !!state2, state2?.lastBackupAt ?? 'pas de nouvelle sauvegarde');
+  check('2e sauvegarde par Ctrl+Shift+S', !!state2, state2?.lastBackupAt ?? 'pas de nouvelle sauvegarde');
   const objects2 = [...files.keys()].filter((k) => k.includes('/objects/')).length;
   check('la 2e sauvegarde envoie de nouveaux objets (DataLake)', objects2 > objects1, `${objects1} → ${objects2}`);
   await page.keyboard.press('Escape');
@@ -349,6 +369,17 @@ async function main() {
   check('R1 : le DataLake de la sauvegarde (2 éléments) remplace le local (3)', countAfter?.elements === 2, JSON.stringify(countAfter));
 
   await page.screenshot({ path: OUT + '/restore-done.png' });
+
+  // 8. The dossier, restored from its latest snapshot, is up to date: the
+  // rename and the DataLake load date it after the snapshot
+  const row = await poll(async () => {
+    const r = await dossierRow(page, dossierId);
+    return r?.lakeChangedAt && new Date(r.lakeChangedAt) > new Date(state2?.lastBackupAt) ? r : null;
+  }, { timeout: 5000 });
+  const state3 = await pd(page, dossierId, 'backup-state');
+  const lastChange = Math.max(...[row?.updatedAt, row?.lakeChangedAt].filter(Boolean).map((v) => new Date(v).getTime()));
+  check('la restauration date le DataLake après l\'instantané', !!row, JSON.stringify(row));
+  check('après restauration : lastBackupAt couvre updatedAt et lakeChangedAt', !!state3?.lastBackupAt && new Date(state3.lastBackupAt).getTime() >= lastChange, `${state3?.lastBackupAt} >= ${row ? new Date(lastChange).toISOString() : '?'}`);
 
   // Errors
   const relevant = errors.filter((e) => !/favicon|ERR_|Failed to load resource/.test(e));

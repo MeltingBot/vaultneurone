@@ -57,7 +57,6 @@ export async function initVaultNeurone(): Promise<void> {
     events: _pluginAPI.events as any,
     toast: _pluginAPI.toast,
     encryption: _pluginAPI.encryption,
-    datalake: (_pluginAPI as any).datalake, // ZN v3+ only
     pluginData: _pluginAPI.pluginData,
     generateUUID: _generateUUID,
   });
