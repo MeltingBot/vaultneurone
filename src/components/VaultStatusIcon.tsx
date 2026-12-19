@@ -8,8 +8,7 @@ import { I18N_NS } from '../constants.ts';
 import { useVaultConfig } from '../hooks/useVaultConfig.ts';
 import { useBackupStatus } from '../hooks/useBackupStatus.ts';
 import { useVaultUnlocked } from '../hooks/useVaultUnlocked.ts';
-import { useLakeChangedAt } from '../hooks/useLakeChangedAt.ts';
-import { latestChange } from '../services/lakeWatcher.ts';
+import { latestChange } from '../services/lastChange.ts';
 
 interface VaultStatusIconProps {
   dossierId: string | null;
@@ -28,7 +27,8 @@ export function VaultStatusIcon({ dossierId, onClick }: VaultStatusIconProps) {
   // its DataLake's in ZN v3) vs lastBackupAt
   const dossierStore = api.stores.useDossierStore;
   const dossierUpdatedAt = dossierStore((s: any) => s.currentDossier?.updatedAt) ?? null;
-  const lakeChangedAt = useLakeChangedAt(dossierId);
+  // ZN v3 notes it on the dossier (local to the device), in the store too
+  const lakeChangedAt = dossierStore((s: any) => s.currentDossier?.lakeChangedAt) ?? null;
 
   const isDirty = (() => {
     const lastChange = latestChange(dossierUpdatedAt, lakeChangedAt);

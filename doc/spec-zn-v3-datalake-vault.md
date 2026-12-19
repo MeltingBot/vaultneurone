@@ -22,7 +22,7 @@ Trois points empêchent la restauration et la détection des changements de suiv
 | R2 | `importDossier` ne transmet pas `askMove` | Sur une installation venue de la v2, le DataLake de la sauvegarde est abandonné |
 | R3 | Une écriture dans le DataLake ne signale rien | La sauvegarde automatique et le badge d'état ne voient pas qu'un DataLake a changé |
 
-Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l'import renvoie. Les cas R1 et R2 se voient donc. Les trois points sont maintenant traités dans ZN v3 (§2, §3, §4). Pour R3, VaultNeurone doit encore s'appuyer sur l'événement et sur `lakeChangedAt` au lieu de son repli.
+Depuis la branche `fix/v3-compat`, VaultNeurone affiche les avertissements que l'import renvoie. Les cas R1 et R2 se voient donc. Les trois points sont maintenant traités dans ZN v3 (§2, §3, §4), et VaultNeurone s'appuie sur l'événement et sur `lakeChangedAt` (§4).
 
 ## 2. R1 : vider le DataLake quand `replace` est demandé
 
@@ -129,7 +129,13 @@ Sur une base Dexie qui contient un dossier v2 et sans consentement enregistré, 
 - les corrections de lignes sont couvertes (`change: 'corrected'`, annuler et rétablir en `origin: 'undo'`) ;
 - `lakeChangedAt` est local au poste : retiré à l'export, comme `importedFiles`, et sans effet sur `updatedAt`.
 
-Reste côté VaultNeurone : comparer `max(updatedAt, lakeChangedAt)` à la dernière sauvegarde, et écouter `dossier:dataLakeChanged` (tester `features.importReplacesDataLake` ou la présence de `lakeChangedAt`). `lakeWatcher` pourra alors être retiré, ou gardé pour un ZN plus ancien.
+**Côté VaultNeurone : fait** (branche `feat/zn-v3-lake-event`, le 2026-12-19) :
+- le badge, la sauvegarde automatique et « Tout sauvegarder » comparent à la dernière sauvegarde la plus récente des dates `updatedAt` et `lakeChangedAt` (`src/services/lastChange.ts`). Le badge lit `currentDossier.lakeChangedAt` dans le store, que ZN tient à jour ;
+- la sauvegarde automatique écoute `dossier:dataLakeChanged` comme `dossier:updated`, et part 30 s après le changement. Avant la v3, l'événement n'existe pas et n'arrive jamais : rien à tester ;
+- `lakeWatcher` est retiré, avec l'accès à `api.datalake` et la clé `lake-changed-at` de `pluginData` (une valeur déjà écrite reste, et n'est plus lue). Il ne servait qu'aux builds v3 qui avaient `api.datalake` sans l'événement ;
+- correction liée : après une restauration qui écrase le même dossier (même id) avec son dernier instantané, `lastBackupAt` prend l'heure de fin de restauration. Avant, le renommage (`updatedAt`) puis le chargement du DataLake (`lakeChangedAt`) faisaient voir le dossier comme modifié, et la sauvegarde automatique le renvoyait. Une copie, un dossier recréé sous un autre id ou un instantané plus ancien gardent la date de l'instantané, et restent à sauvegarder ;
+- autre correction liée : la sauvegarde automatique ne part plus pendant une restauration dans l'onglet (`src/services/restoreGuard.ts`). Sinon, l'événement émis en cours d'import pouvait la lancer 30 s plus tard sur un dossier à moitié chargé. Elle réessaie 30 s après ;
+- e2e `tools/e2e-zn-v3/run.mjs` : 22/22 contre ZN `v3` (`cd3887a6`), dont `lakeChangedAt` lu par `dossierRepository.getAll()`, le badge encore « non sauvegardé » après rechargement, et le dossier à jour après restauration.
 
 ### Code actuel
 
@@ -139,13 +145,13 @@ La liste `PluginEventType` (`src/plugins/pluginEventBus.ts`) n'a pas d'événeme
 
 VaultNeurone repère un dossier à sauvegarder en comparant `updatedAt` à la date de sa dernière sauvegarde, et en écoutant `dossier:updated`. Un dossier dont seul le DataLake a changé reste « à jour » : ni la sauvegarde automatique, ni le badge, ni « Tout sauvegarder » ne le reprennent.
 
-### Repli possible côté VaultNeurone
+### Repli côté VaultNeurone (retiré le 2026-12-19)
 
 `api.datalake.onChange(dossierId, cb)` (`src/plugins/pluginDataLake.ts:527`) appelle `cb` à chaque appel de `dossierMassChanged()` pour le dossier.
 
 VaultNeurone y a accès s'il a la permission `datalake:read`. C'est le cas si le `plugins/manifest.json` du déploiement est en v1 (sans `manifestVersion`), ou en v2 avec `trust: "trusted"`, car `resolvePermissions()` donne alors toutes les permissions. En v2 `community`, il faut déclarer `datalake:read` : les permissions par défaut (`DEFAULT_COMMUNITY_PERMISSIONS`) ne la contiennent pas.
 
-VaultNeurone le fait depuis la branche `fix/v3-compat` (`src/services/lakeWatcher.ts`). Il note la date du dernier changement du DataLake dans son `pluginData` (`lake-changed-at`), et la compare à sa dernière sauvegarde. Limites :
+VaultNeurone l'a fait de la branche `fix/v3-compat` jusqu'au 2026-12-19 (`src/services/lakeWatcher.ts`, retiré depuis). Il notait la date du dernier changement du DataLake dans son `pluginData` (`lake-changed-at`), et la comparait à sa dernière sauvegarde. Limites :
 - il faut s'abonner dossier par dossier (`onChange` prend un `dossierId`) ;
 - seuls les changements faits dans cet onglet pendant que le plugin tourne sont vus ;
 - seuls les chemins d'écriture qui appellent `dossierMassChanged()` sont vus. C'est le cas de l'import par colonnes (`JsonMappingImportModal`), de l'import d'une archive DataLake, du vidage et de la suppression de lignes (`ImportedDataPanel`, `QueryMassResults`), de la récupération d'une base (`DossierRecovery`) et des écritures de `api.datalake`.

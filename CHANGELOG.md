@@ -9,17 +9,26 @@
   et laisser de côté le DataLake ; ce n'était pas signalé.
 - Un dossier dont seul le DataLake a changé est vu comme à sauvegarder
   (badge, sauvegarde automatique, « Tout sauvegarder »). ZN v3 ne change pas
-  la date de modification du dossier dans ce cas ; VaultNeurone suit les
-  changements avec `api.datalake.onChange` et note leur date. Sont vus les
-  imports, vidages et suppressions de lignes faits dans l'onglet ouvert ;
-  les corrections de lignes ne le sont pas (ZN ne les signale pas). Sans
-  effet avant la v3, ni sans la permission `datalake:read`.
+  la date de modification du dossier dans ce cas, mais note celle du
+  DataLake (`lakeChangedAt`) et émet `dossier:dataLakeChanged`. VaultNeurone
+  compare la plus récente des deux dates à sa dernière sauvegarde. Tous les
+  changements sont vus, corrections de lignes comprises, y compris ceux faits
+  dans un autre onglet ou quand le plugin ne tournait pas. La permission
+  `datalake:read` n'est plus nécessaire.
 - La spec `doc/spec-zn-v3-datalake-vault.md` décrit les évolutions de ZN
   nécessaires pour que la restauration et la détection des changements
   couvrent le DataLake.
 
 ### Corrections
 
+- Après une restauration qui écrase le dossier par son dernier instantané,
+  le dossier était vu comme modifié, et la sauvegarde automatique le
+  renvoyait dans le coffre. Il est maintenant marqué à jour. Une copie, un
+  dossier recréé sous un autre identifiant ou un instantané plus ancien
+  restent à sauvegarder.
+- La sauvegarde automatique pouvait exporter un dossier en cours de
+  restauration, à moitié chargé. Elle attend maintenant la fin de la
+  restauration.
 - « Tout restaurer » marquait comme restauré un dossier dont la restauration
   avait échoué.
 - Ctrl+Shift+S et l'entrée « Sauvegarder maintenant » du menu du canvas

@@ -11,7 +11,7 @@ import { notifyBackupStateChanged } from '../hooks/useBackupStatus.ts';
 import { ProgressBar } from './common/ProgressBar.tsx';
 import { performFullBackup } from '../services/backupService.ts';
 import { repairVault } from '../services/maintenanceService.ts';
-import { getLakeChangedAt, latestChange } from '../services/lakeWatcher.ts';
+import { dossierLastChange } from '../services/lastChange.ts';
 import { prepareAdapter } from '../storage/adapterFactory.ts';
 import { createCryptoProvider, isVaultUnlocked, unlockVault } from '../crypto/cryptoFactory.ts';
 
@@ -112,7 +112,7 @@ export function VaultBackupAllModal({ onClose }: VaultBackupAllModalProps) {
 
           const updatedAt = d.updatedAt instanceof Date ? d.updatedAt : new Date(d.updatedAt);
           // ZN v3: a DataLake change leaves updatedAt as it is
-          const lastChange = latestChange(d.updatedAt, await getLakeChangedAt(d.id)) ?? updatedAt;
+          const lastChange = dossierLastChange(d) ?? updatedAt;
 
           // Check if backup actually exists on remote
           const hash = dossierHashMap.get(d.id);
