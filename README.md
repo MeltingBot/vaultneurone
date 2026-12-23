@@ -61,4 +61,4 @@ npm run deploy
 
 VaultNeurone est distribué sous la [Licence publique de l'Union européenne (EUPL) v. 1.2](LICENSE). Copyright (c) 2026 Yann Pilpré.
 
-ZeroNeurone est sous licence MIT.
+ZeroNeurone est sous licence EUPL-1.2 depuis la version 3.0 ; les versions 2.x et antérieures restent sous licence MIT.
